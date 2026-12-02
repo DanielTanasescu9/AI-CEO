@@ -1,0 +1,7 @@
+# SearXNG default API bot limit is 4 JSON calls/hour. Only the exact Compose
+# API bridge IP is exempt; the canonical DB-backed AI-CEO company quota limits
+# all real queries. Never trust an entire private network or X-Forwarded-For.
+[botdetection.ip_lists]
+pass_searxng_org = false
+pass_ip = ["172.30.68.11/32"]
+block_ip = []

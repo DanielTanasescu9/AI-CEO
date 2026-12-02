@@ -1,0 +1,19 @@
+# AI-CEO private, non-public metasearch. Container env MUST override the
+# placeholder secret. JSON is intentionally enabled for native research.
+use_default_settings: true
+general:
+  debug: false
+  instance_name: "AI-CEO Private Search"
+search:
+  safe_search: 2
+  autocomplete: ""
+  formats:
+    - html
+    - json
+server:
+  secret_key: "OVERRIDDEN_BY_REQUIRED_SEARXNG_SECRET"
+  limiter: true
+  public_instance: false
+  image_proxy: false
+valkey:
+  url: valkey://searxng-valkey:6379/0

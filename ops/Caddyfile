@@ -1,0 +1,27 @@
+{
+    email {$AI_CEO_ACME_EMAIL}
+    admin off
+}
+
+{$AI_CEO_PUBLIC_DOMAIN} {
+    encode zstd gzip
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+        Strict-Transport-Security "max-age=31536000"
+    }
+    reverse_proxy api:8000 {
+        health_uri /api/health
+        health_headers {
+            Host {$AI_CEO_PUBLIC_DOMAIN}
+        }
+        health_interval 20s
+        health_timeout 5s
+        transport http {
+            dial_timeout 5s
+            response_header_timeout 60s
+        }
+    }
+}
