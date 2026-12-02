@@ -1,0 +1,245 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:pypi/argon2-cffi@25.1.0",
+      "name": "argon2-cffi",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "argon2-cffi==25.1.0"
+        }
+      ],
+      "purl": "pkg:pypi/argon2-cffi@25.1.0",
+      "type": "library",
+      "version": "25.1.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/cryptography@46.0.4",
+      "name": "cryptography",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements-channels.txt,requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "cryptography==46.0.4"
+        }
+      ],
+      "purl": "pkg:pypi/cryptography@46.0.4",
+      "type": "library",
+      "version": "46.0.4"
+    },
+    {
+      "bom-ref": "pkg:pypi/email-validator@2.3.0",
+      "name": "email-validator",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "email-validator==2.3.0"
+        }
+      ],
+      "purl": "pkg:pypi/email-validator@2.3.0",
+      "type": "library",
+      "version": "2.3.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/fastapi@0.128.2",
+      "name": "fastapi",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "fastapi==0.128.2"
+        }
+      ],
+      "purl": "pkg:pypi/fastapi@0.128.2",
+      "type": "library",
+      "version": "0.128.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/httpx@0.28.1",
+      "name": "httpx",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "httpx==0.28.1"
+        }
+      ],
+      "purl": "pkg:pypi/httpx@0.28.1",
+      "type": "library",
+      "version": "0.28.1"
+    },
+    {
+      "bom-ref": "pkg:pypi/jsonschema@4.26.0",
+      "name": "jsonschema",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "jsonschema==4.26.0"
+        }
+      ],
+      "purl": "pkg:pypi/jsonschema@4.26.0",
+      "type": "library",
+      "version": "4.26.0"
+    },
+    {
+      "bom-ref": "pkg:pypi/psycopg",
+      "name": "psycopg",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "psycopg[binary]>=3.2,<4"
+        }
+      ],
+      "purl": "pkg:pypi/psycopg",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/pytest@9.0.2",
+      "name": "pytest",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements-test.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "pytest==9.0.2"
+        }
+      ],
+      "purl": "pkg:pypi/pytest@9.0.2",
+      "type": "library",
+      "version": "9.0.2"
+    },
+    {
+      "bom-ref": "pkg:pypi/pyyaml@6.0.3",
+      "name": "pyyaml",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements-test.txt,requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "PyYAML==6.0.3"
+        }
+      ],
+      "purl": "pkg:pypi/pyyaml@6.0.3",
+      "type": "library",
+      "version": "6.0.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/sqlalchemy@2.0.50",
+      "name": "sqlalchemy",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "SQLAlchemy==2.0.50"
+        }
+      ],
+      "purl": "pkg:pypi/sqlalchemy@2.0.50",
+      "type": "library",
+      "version": "2.0.50"
+    },
+    {
+      "bom-ref": "pkg:pypi/uvicorn@0.48.0",
+      "name": "uvicorn",
+      "properties": [
+        {
+          "name": "ai-ceo:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "ai-ceo:requested",
+          "value": "uvicorn[standard]==0.48.0"
+        }
+      ],
+      "purl": "pkg:pypi/uvicorn@0.48.0",
+      "type": "library",
+      "version": "0.48.0"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "incomplete",
+      "assemblies": [
+        "ai-ceo:milestone73-source"
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "dependsOn": [
+        "pkg:pypi/argon2-cffi@25.1.0",
+        "pkg:pypi/cryptography@46.0.4",
+        "pkg:pypi/email-validator@2.3.0",
+        "pkg:pypi/fastapi@0.128.2",
+        "pkg:pypi/httpx@0.28.1",
+        "pkg:pypi/jsonschema@4.26.0",
+        "pkg:pypi/psycopg",
+        "pkg:pypi/pytest@9.0.2",
+        "pkg:pypi/pyyaml@6.0.3",
+        "pkg:pypi/sqlalchemy@2.0.50",
+        "pkg:pypi/uvicorn@0.48.0"
+      ],
+      "ref": "ai-ceo:milestone73-source"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "ai-ceo:milestone73-source",
+      "name": "AI-CEO",
+      "type": "application",
+      "version": "0.73.0-rc.1"
+    },
+    "properties": [
+      {
+        "name": "ai-ceo:inventory-scope",
+        "value": "DIRECT_REQUIREMENTS_ONLY; no transitive dependency resolution"
+      },
+      {
+        "name": "ai-ceo:advisory-status",
+        "value": "NOT_VERIFIED"
+      },
+      {
+        "name": "ai-ceo:license-provenance",
+        "value": "NOT_VERIFIED"
+      },
+      {
+        "name": "ai-ceo:unresolved-constraints",
+        "value": "psycopg"
+      }
+    ]
+  },
+  "specVersion": "1.6",
+  "version": 1
+}

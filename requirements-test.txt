@@ -1,0 +1,6 @@
+-r requirements.txt
+-r requirements-channels.txt
+pytest==9.0.2
+
+# Milestone 68 Compose topology/config parsing tests only
+PyYAML==6.0.3

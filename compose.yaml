@@ -1,0 +1,230 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aiceo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: aiceo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiceo -d aiceo"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    volumes: [dbdata:/var/lib/postgresql/data]
+    networks: [private]
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      init: {condition: service_completed_successfully}
+    environment: &service_env
+      AI_CEO_DATABASE_URL: postgresql+psycopg://aiceo:${POSTGRES_PASSWORD}@db:5432/aiceo
+      AI_CEO_ARTIFACT_ROOT: /app/data/artifacts/objects
+      AI_CEO_ALLOW_SIGNUP: ${AI_CEO_ALLOW_SIGNUP:-0}
+      AI_CEO_BOOTSTRAP_TOKEN: ${AI_CEO_BOOTSTRAP_TOKEN:?Set AI_CEO_BOOTSTRAP_TOKEN in .env}
+      AI_CEO_COOKIE_SECURE: ${AI_CEO_COOKIE_SECURE:-0}
+      AI_CEO_DEPLOYMENT_MODE: ${AI_CEO_DEPLOYMENT_MODE:-development}
+      AI_CEO_TRUSTED_HOSTS: ${AI_CEO_TRUSTED_HOSTS:-}
+      AI_CEO_ALLOWED_PROVIDER_HOSTS: ${AI_CEO_ALLOWED_PROVIDER_HOSTS:-api.openai.com,api.groq.com,openrouter.ai}
+      AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS: ${AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS:-host.docker.internal}
+      AI_CEO_LOCAL_MODEL_BASE_URL: ${AI_CEO_LOCAL_MODEL_BASE_URL:-http://host.docker.internal:8080/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_CEO_MCP_ALLOWED_HOSTS: ${AI_CEO_MCP_ALLOWED_HOSTS:-}
+      AI_CEO_MCP_ALLOW_PRIVATE: '0'
+      AI_CEO_A2A_ALLOWED_HOSTS: ${AI_CEO_A2A_ALLOWED_HOSTS:-}
+      AI_CEO_A2A_ALLOW_PRIVATE: '0'
+      AI_CEO_SANDBOX_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+      # Milestone 68: API-to-SearXNG is the ONLY permitted private research service.
+      AI_CEO_RESEARCH_SEARXNG_MODE: private
+      AI_CEO_RESEARCH_SEARXNG_URL: http://searxng:8080/search
+      AI_CEO_SEARXNG_SUBNET: ${AI_CEO_SEARXNG_SUBNET:-172.30.68.0/27}
+      AI_CEO_SEARXNG_IP: ${AI_CEO_SEARXNG_IP:-172.30.68.10}
+      AI_CEO_SEARXNG_HOURLY_LIMIT: ${AI_CEO_SEARXNG_HOURLY_LIMIT:-30}
+      AI_CEO_SEARXNG_DAILY_LIMIT: ${AI_CEO_SEARXNG_DAILY_LIMIT:-200}
+      AI_CEO_SEARXNG_TIMEOUT_SECONDS: ${AI_CEO_SEARXNG_TIMEOUT_SECONDS:-5}
+      AI_CEO_RESEARCH_BROWSER_EXPERIMENTAL: '0'
+      # Milestone 69: service identity is fixed, browser egress is via a separate proxy.
+      AI_CEO_RESEARCH_BROWSER_SERVICE_MODE: private
+      AI_CEO_RESEARCH_BROWSER_SERVICE_URL: http://browser-service:8086/v1/capture
+      AI_CEO_BROWSER_SHARED_SECRET: ${AI_CEO_BROWSER_SHARED_SECRET:?Generate a browser HMAC secret with the installer}
+      AI_CEO_BROWSER_SUBNET: ${AI_CEO_BROWSER_SUBNET:-172.30.69.0/28}
+      AI_CEO_BROWSER_IP: ${AI_CEO_BROWSER_IP:-172.30.69.10}
+      AI_CEO_BROWSER_API_IP: ${AI_CEO_BROWSER_API_IP:-172.30.69.11}
+      AI_CEO_BROWSER_HOURLY_LIMIT: ${AI_CEO_BROWSER_HOURLY_LIMIT:-8}
+      AI_CEO_BROWSER_DAILY_LIMIT: ${AI_CEO_BROWSER_DAILY_LIMIT:-40}
+      AI_CEO_BROWSER_TIMEOUT_SECONDS: ${AI_CEO_BROWSER_TIMEOUT_SECONDS:-26}
+      AI_CEO_DESKTOP_EXPERIMENTAL: '0'
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5).read()"]
+      interval: 15s
+      timeout: 7s
+      retries: 5
+      start_period: 30s
+    volumes: [artifactdata:/app/data/artifacts]
+    ports: ["127.0.0.1:8000:8000"]
+    networks:
+      private: {}
+      research_private:
+        ipv4_address: ${AI_CEO_SEARXNG_API_IP:-172.30.68.11}
+      browser_control:
+        ipv4_address: ${AI_CEO_BROWSER_API_IP:-172.30.69.11}
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "aiceo.worker"]
+    volumes: [artifactdata:/app/data/artifacts]
+    depends_on:
+      db: {condition: service_healthy}
+      init: {condition: service_completed_successfully}
+    environment:
+      <<: *service_env
+      # Only the API invokes the private browser. No HMAC credential in workers/init.
+      AI_CEO_BROWSER_SHARED_SECRET: ''
+      AI_CEO_RESEARCH_BROWSER_SERVICE_MODE: 'disabled'
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [private]
+  # Isolated metasearch process. Never published on a host interface.
+  searxng:
+    image: ${AI_CEO_SEARXNG_IMAGE:-docker.io/searxng/searxng:latest}
+    restart: unless-stopped
+    depends_on:
+      searxng-valkey: {condition: service_healthy}
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set a generated SEARXNG_SECRET in private .env}
+      SEARXNG_BASE_URL: http://searxng:8080/
+      SEARXNG_VALKEY_URL: valkey://searxng-valkey:6379/0
+      SEARXNG_LIMITER: 'true'
+      SEARXNG_PUBLIC_INSTANCE: 'false'
+      SEARXNG_DEBUG: 'false'
+      FORCE_OWNERSHIP: 'false'
+    volumes:
+      - ./searxng:/etc/searxng:ro
+      - searxngcache:/var/cache/searxng
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 128
+    mem_limit: 768m
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read() == b'OK'"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 35s
+    networks:
+      research_private:
+        ipv4_address: ${AI_CEO_SEARXNG_IP:-172.30.68.10}
+      research_cache: {}
+      research_egress: {}
+  # Milestone 69: no published ports, no API credentials, per-request ephemeral browser.
+  # This service belongs to INTERNAL bridges only; it cannot reach the internet
+  # except via the dedicated browser-egress proxy. Separate real-host validation
+  # is mandatory because the official image is not a hostile-code security proof.
+  browser-service:
+    build:
+      context: .
+      dockerfile: browser_service/Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      browser-egress: {condition: service_started}
+    environment:
+      AI_CEO_BROWSER_SHARED_SECRET: ${AI_CEO_BROWSER_SHARED_SECRET:?Generate with installer}
+      AI_CEO_BROWSER_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+      HTTP_PROXY: http://browser-egress:3128
+      HTTPS_PROXY: http://browser-egress:3128
+      # Python health check must reach its own loopback directly. Playwright
+      # still enforces its explicit proxy and reviewed origin routing.
+      NO_PROXY: '127.0.0.1,localhost'
+    user: pwuser
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+      - /home/pwuser/.cache:rw,nosuid,size=64m
+    shm_size: 512m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 192
+    mem_limit: 1536m
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; assert b'ready_for_requests' in urllib.request.urlopen('http://127.0.0.1:8086/healthz',timeout=4).read()"]
+      interval: 20s
+      timeout: 7s
+      retries: 5
+      start_period: 40s
+    networks:
+      browser_control:
+        ipv4_address: ${AI_CEO_BROWSER_IP:-172.30.69.10}
+      browser_proxy: {}
+  browser-egress:
+    build:
+      context: .
+      dockerfile: browser_service/Dockerfile.proxy
+    restart: unless-stopped
+    environment:
+      AI_CEO_BROWSER_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 64
+    mem_limit: 128m
+    networks:
+      browser_proxy: {}
+      browser_external: {}
+  searxng-valkey:
+    image: docker.io/valkey/valkey:9-alpine
+    restart: unless-stopped
+    command: ['valkey-server', '--save', '', '--appendonly', 'no', '--maxmemory', '64mb', '--maxmemory-policy', 'allkeys-lru']
+    read_only: true
+    tmpfs: [/data]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 64
+    mem_limit: 128m
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 10s
+      timeout: 4s
+      retries: 8
+    networks: [research_cache]
+  init:
+    build: .
+    restart: "no"
+    command: ["python", "-m", "aiceo.initdb"]
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      <<: *service_env
+      # Only the API invokes the private browser. No HMAC credential in workers/init.
+      AI_CEO_BROWSER_SHARED_SECRET: ''
+      AI_CEO_RESEARCH_BROWSER_SERVICE_MODE: 'disabled'
+    networks: [private]
+volumes:
+  artifactdata:
+  dbdata:
+  searxngcache:
+networks:
+  browser_control:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${AI_CEO_BROWSER_SUBNET:-172.30.69.0/28}
+  browser_proxy:
+    internal: true
+  browser_external: {}
+  research_private:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${AI_CEO_SEARXNG_SUBNET:-172.30.68.0/27}
+  research_cache:
+    internal: true
+  research_egress: {}
+  private:

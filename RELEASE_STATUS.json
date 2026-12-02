@@ -1,0 +1,96 @@
+{
+  "agent_research_milestone70": "IMPLEMENTED_LOCAL_HTTP_FIXTURE_ONLY",
+  "artifact": "source-release-candidate",
+  "dependency_advisories": "NOT_VERIFIED",
+  "milestone71_authenticated_e2e": "IMPLEMENTED_LOCAL_HTTP_AND_BRIDGED_UI_ONLY",
+  "milestone72_production_infrastructure": "SOURCE_IMPLEMENTED_OFFLINE_VALIDATED_LIVE_TARGET_NOT_VERIFIED",
+  "milestone73_final_qualification": "LOCAL_AUDIT_AND_REMEDIATION_TARGET_GATES_OPEN",
+  "notes": "Milestone 73 final local release audit and production remediation. No independent live deployment, multi-host PostgreSQL, actual external models/integrations, hostile sandbox, TLS, recovery, cross-browser target or legal assessment is attested. All twelve independent gates remain NOT_VERIFIED; publish_authorized=false.",
+  "planned_next_milestones": [],
+  "private_browser_milestone69": "IMPLEMENTED_LOCAL_FIXTURE_ONLY",
+  "production_qualified": false,
+  "publish_authorized": false,
+  "publisher_rights": "NOT_VERIFIED",
+  "release_decision": "BLOCKED",
+  "release_gates": [
+    {
+      "id": "postgres-multi-host",
+      "purpose": "Live PostgreSQL and multi-worker atomicity, tenant and isolation tests",
+      "scope": "deployment",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "four-route-model-gateway",
+      "purpose": "Managed API, hosted open model, true local model and dedicated GPU: real credentials or loaded-model execution and budget settlement",
+      "scope": "external_execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "actual-autonomous-ceo",
+      "purpose": "Representative owner-authorized multi-step objectives, source-backed outcomes and independent assessment",
+      "scope": "real_workload",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "browser-end-to-end",
+      "purpose": "Authenticated real-browser UI/API on a permitted target, including mobile, accessibility and stored-injection tests",
+      "scope": "browser_target",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "hostile-sandbox",
+      "purpose": "Rootless container sandbox escape/network/resource testing against isolated disposable host",
+      "scope": "container_target",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "recovery-postgresql",
+      "purpose": "Actual encrypted PostgreSQL+artifact restore, consistency and independently measured RPO/RTO",
+      "scope": "deployment",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "external-integrations",
+      "purpose": "Sandboxed real providers and consent/permission/uncertain-state reconciliation for enabled external effects",
+      "scope": "external_execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "security-independent",
+      "purpose": "Independent penetration/privacy/authorization review with all release-critical defects retested",
+      "scope": "independent_review",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "dependency-advisory",
+      "purpose": "Resolved lock/SBOM, fresh CVE advisories, licenses, and supply-chain integrity",
+      "scope": "independent_review",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "platform-install",
+      "purpose": "Actual supported Windows/macOS/Linux and Compose startup, TLS and credential lifecycle",
+      "scope": "target_platforms",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "real-competitor-comparison",
+      "purpose": "Independent matched real agent frameworks, representative workloads and reproducible cost/quality measurements",
+      "scope": "external_execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "legal-privacy-license",
+      "purpose": "Publisher-owned rights, privacy retention/hiring constraints, notices and third-party license clearance",
+      "scope": "independent_review",
+      "status": "NOT_VERIFIED"
+    }
+  ],
+  "roadmap_milestone": 73,
+  "schema": "ai-ceo-release-candidate-v1",
+  "searxng_milestone68": "IMPLEMENTED_LOCAL_FIXTURE_ONLY",
+  "security_independent": "NOT_VERIFIED",
+  "transitive_dependencies_locked": false,
+  "ui_milestone67": "IMPLEMENTED_LOCAL_ONLY",
+  "version": "0.73.0-rc.1"
+}

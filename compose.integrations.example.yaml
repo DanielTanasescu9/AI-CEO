@@ -1,0 +1,6 @@
+# Optional: copy to a private, ignored override and supply a private environment file.
+# docker compose -f compose.yaml -f compose.integrations.example.yaml up -d api
+services:
+  api:
+    env_file:
+      - ./.env.integrations.private

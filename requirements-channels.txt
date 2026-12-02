@@ -1,0 +1,4 @@
+# Optional channel-native Discord Ed25519 verification uses PyCA cryptography.
+# Keep this exact pin consistent with the mandatory Milestone 62 recovery dependency.
+# This file may be combined with requirements.txt and requirements-test.txt.
+cryptography==46.0.4

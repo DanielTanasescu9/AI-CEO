@@ -1,0 +1,492 @@
+# Milestone 72: STANDALONE production Compose (do NOT combine with compose.yaml).
+# Requires verified image digest pins and private .env. Only Caddy publishes ports.
+# Live Docker, TLS, isolation and recovery require target-host qualification.
+services:
+  db:
+    image: ${AI_CEO_POSTGRES_IMAGE:?Pin an approved postgres 16 image by digest}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aiceo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: aiceo
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U aiceo -d aiceo
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    volumes:
+    - dbdata:/var/lib/postgresql/data
+    networks:
+    - private
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 200
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
+    environment:
+      AI_CEO_DATABASE_URL: postgresql+psycopg://aiceo:${POSTGRES_PASSWORD}@db:5432/aiceo
+      AI_CEO_ARTIFACT_ROOT: /app/data/artifacts/objects
+      AI_CEO_ALLOW_SIGNUP: ${AI_CEO_ALLOW_SIGNUP:-0}
+      AI_CEO_BOOTSTRAP_TOKEN: ${AI_CEO_BOOTSTRAP_TOKEN:?Set AI_CEO_BOOTSTRAP_TOKEN in .env}
+      AI_CEO_COOKIE_SECURE: '1'
+      AI_CEO_DEPLOYMENT_MODE: production
+      AI_CEO_TRUSTED_HOSTS: ${AI_CEO_PUBLIC_DOMAIN:?Set the exact DNS hostname for production}
+      AI_CEO_ALLOWED_PROVIDER_HOSTS: ${AI_CEO_ALLOWED_PROVIDER_HOSTS:-api.openai.com,api.groq.com,openrouter.ai}
+      AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS: ${AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS:-}
+      AI_CEO_LOCAL_MODEL_BASE_URL: ${AI_CEO_LOCAL_MODEL_BASE_URL:-http://127.0.0.1:8080/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_CEO_MCP_ALLOWED_HOSTS: ${AI_CEO_MCP_ALLOWED_HOSTS:-}
+      AI_CEO_MCP_ALLOW_PRIVATE: '0'
+      AI_CEO_A2A_ALLOWED_HOSTS: ${AI_CEO_A2A_ALLOWED_HOSTS:-}
+      AI_CEO_A2A_ALLOW_PRIVATE: '0'
+      AI_CEO_SANDBOX_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+      AI_CEO_RESEARCH_SEARXNG_MODE: private
+      AI_CEO_RESEARCH_SEARXNG_URL: http://searxng:8080/search
+      AI_CEO_SEARXNG_SUBNET: ${AI_CEO_SEARXNG_SUBNET:-172.30.68.0/27}
+      AI_CEO_SEARXNG_IP: ${AI_CEO_SEARXNG_IP:-172.30.68.10}
+      AI_CEO_SEARXNG_HOURLY_LIMIT: ${AI_CEO_SEARXNG_HOURLY_LIMIT:-30}
+      AI_CEO_SEARXNG_DAILY_LIMIT: ${AI_CEO_SEARXNG_DAILY_LIMIT:-200}
+      AI_CEO_SEARXNG_TIMEOUT_SECONDS: ${AI_CEO_SEARXNG_TIMEOUT_SECONDS:-5}
+      AI_CEO_RESEARCH_BROWSER_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_BROWSER_SERVICE_MODE: private
+      AI_CEO_RESEARCH_BROWSER_SERVICE_URL: http://browser-service:8086/v1/capture
+      AI_CEO_BROWSER_SHARED_SECRET: ${AI_CEO_BROWSER_SHARED_SECRET:?Generate a browser HMAC secret with the installer}
+      AI_CEO_BROWSER_SUBNET: ${AI_CEO_BROWSER_SUBNET:-172.30.69.0/28}
+      AI_CEO_BROWSER_IP: ${AI_CEO_BROWSER_IP:-172.30.69.10}
+      AI_CEO_BROWSER_API_IP: ${AI_CEO_BROWSER_API_IP:-172.30.69.11}
+      AI_CEO_BROWSER_HOURLY_LIMIT: ${AI_CEO_BROWSER_HOURLY_LIMIT:-8}
+      AI_CEO_BROWSER_DAILY_LIMIT: ${AI_CEO_BROWSER_DAILY_LIMIT:-40}
+      AI_CEO_BROWSER_TIMEOUT_SECONDS: ${AI_CEO_BROWSER_TIMEOUT_SECONDS:-26}
+      AI_CEO_DESKTOP_EXPERIMENTAL: '0'
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - >-
+        import os, urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/api/health', headers={'Host': os.environ['AI_CEO_TRUSTED_HOSTS']}), timeout=5).read()
+      interval: 15s
+      timeout: 7s
+      retries: 5
+      start_period: 30s
+    volumes:
+    - artifactdata:/app/data/artifacts
+    networks:
+      private: {}
+      research_private:
+        ipv4_address: ${AI_CEO_SEARXNG_API_IP:-172.30.68.11}
+      browser_control:
+        ipv4_address: ${AI_CEO_BROWSER_API_IP:-172.30.69.11}
+      ingress_private: {}
+    read_only: true
+    tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 160
+    mem_limit: 1024m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  worker:
+    build: .
+    restart: unless-stopped
+    command:
+    - python
+    - -m
+    - aiceo.worker
+    volumes:
+    - artifactdata:/app/data/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
+    environment:
+      AI_CEO_DATABASE_URL: postgresql+psycopg://aiceo:${POSTGRES_PASSWORD}@db:5432/aiceo
+      AI_CEO_ARTIFACT_ROOT: /app/data/artifacts/objects
+      AI_CEO_ALLOW_SIGNUP: ${AI_CEO_ALLOW_SIGNUP:-0}
+      AI_CEO_BOOTSTRAP_TOKEN: ${AI_CEO_BOOTSTRAP_TOKEN:?Set AI_CEO_BOOTSTRAP_TOKEN in .env}
+      AI_CEO_COOKIE_SECURE: '1'
+      AI_CEO_DEPLOYMENT_MODE: production
+      AI_CEO_TRUSTED_HOSTS: ${AI_CEO_PUBLIC_DOMAIN:?Set the exact DNS hostname for production}
+      AI_CEO_ALLOWED_PROVIDER_HOSTS: ${AI_CEO_ALLOWED_PROVIDER_HOSTS:-api.openai.com,api.groq.com,openrouter.ai}
+      AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS: ${AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS:-}
+      AI_CEO_LOCAL_MODEL_BASE_URL: ${AI_CEO_LOCAL_MODEL_BASE_URL:-http://127.0.0.1:8080/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_CEO_MCP_ALLOWED_HOSTS: ${AI_CEO_MCP_ALLOWED_HOSTS:-}
+      AI_CEO_MCP_ALLOW_PRIVATE: '0'
+      AI_CEO_A2A_ALLOWED_HOSTS: ${AI_CEO_A2A_ALLOWED_HOSTS:-}
+      AI_CEO_A2A_ALLOW_PRIVATE: '0'
+      AI_CEO_SANDBOX_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+      AI_CEO_RESEARCH_SEARXNG_MODE: private
+      AI_CEO_RESEARCH_SEARXNG_URL: http://searxng:8080/search
+      AI_CEO_SEARXNG_SUBNET: ${AI_CEO_SEARXNG_SUBNET:-172.30.68.0/27}
+      AI_CEO_SEARXNG_IP: ${AI_CEO_SEARXNG_IP:-172.30.68.10}
+      AI_CEO_SEARXNG_HOURLY_LIMIT: ${AI_CEO_SEARXNG_HOURLY_LIMIT:-30}
+      AI_CEO_SEARXNG_DAILY_LIMIT: ${AI_CEO_SEARXNG_DAILY_LIMIT:-200}
+      AI_CEO_SEARXNG_TIMEOUT_SECONDS: ${AI_CEO_SEARXNG_TIMEOUT_SECONDS:-5}
+      AI_CEO_RESEARCH_BROWSER_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_BROWSER_SERVICE_MODE: disabled
+      AI_CEO_RESEARCH_BROWSER_SERVICE_URL: http://browser-service:8086/v1/capture
+      AI_CEO_BROWSER_SHARED_SECRET: ''
+      AI_CEO_BROWSER_SUBNET: ${AI_CEO_BROWSER_SUBNET:-172.30.69.0/28}
+      AI_CEO_BROWSER_IP: ${AI_CEO_BROWSER_IP:-172.30.69.10}
+      AI_CEO_BROWSER_API_IP: ${AI_CEO_BROWSER_API_IP:-172.30.69.11}
+      AI_CEO_BROWSER_HOURLY_LIMIT: ${AI_CEO_BROWSER_HOURLY_LIMIT:-8}
+      AI_CEO_BROWSER_DAILY_LIMIT: ${AI_CEO_BROWSER_DAILY_LIMIT:-40}
+      AI_CEO_BROWSER_TIMEOUT_SECONDS: ${AI_CEO_BROWSER_TIMEOUT_SECONDS:-26}
+      AI_CEO_DESKTOP_EXPERIMENTAL: '0'
+    networks:
+    - private
+    read_only: true
+    tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 160
+    mem_limit: 1024m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  searxng:
+    image: ${AI_CEO_SEARXNG_IMAGE:?Pin an approved SearXNG image by digest}
+    restart: unless-stopped
+    depends_on:
+      searxng-valkey:
+        condition: service_healthy
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set a generated SEARXNG_SECRET in private .env}
+      SEARXNG_BASE_URL: http://searxng:8080/
+      SEARXNG_VALKEY_URL: valkey://searxng-valkey:6379/0
+      SEARXNG_LIMITER: 'true'
+      SEARXNG_PUBLIC_INSTANCE: 'false'
+      SEARXNG_DEBUG: 'false'
+      FORCE_OWNERSHIP: 'false'
+    volumes:
+    - ./searxng:/etc/searxng:ro
+    - searxngcache:/var/cache/searxng
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 768m
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read()
+        == b'OK'
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 35s
+    networks:
+      research_private:
+        ipv4_address: ${AI_CEO_SEARXNG_IP:-172.30.68.10}
+      research_cache: {}
+      research_egress: {}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  browser-service:
+    build:
+      context: .
+      dockerfile: browser_service/Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      browser-egress:
+        condition: service_started
+    environment:
+      AI_CEO_BROWSER_SHARED_SECRET: ${AI_CEO_BROWSER_SHARED_SECRET:?Generate with installer}
+      AI_CEO_BROWSER_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+      HTTP_PROXY: http://browser-egress:3128
+      HTTPS_PROXY: http://browser-egress:3128
+      NO_PROXY: 127.0.0.1,localhost
+    user: pwuser
+    read_only: true
+    tmpfs:
+    - /tmp:rw,noexec,nosuid,size=128m
+    - /home/pwuser/.cache:rw,nosuid,size=64m
+    shm_size: 512m
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 192
+    mem_limit: 1536m
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; assert b'ready_for_requests' in urllib.request.urlopen('http://127.0.0.1:8086/healthz',timeout=4).read()
+      interval: 20s
+      timeout: 7s
+      retries: 5
+      start_period: 40s
+    networks:
+      browser_control:
+        ipv4_address: ${AI_CEO_BROWSER_IP:-172.30.69.10}
+      browser_proxy: {}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  browser-egress:
+    build:
+      context: .
+      dockerfile: browser_service/Dockerfile.proxy
+    restart: unless-stopped
+    environment:
+      AI_CEO_BROWSER_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+    read_only: true
+    tmpfs:
+    - /tmp
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    networks:
+      browser_proxy: {}
+      browser_external: {}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  searxng-valkey:
+    image: ${AI_CEO_VALKEY_IMAGE:?Pin an approved Valkey image by digest}
+    restart: unless-stopped
+    command:
+    - valkey-server
+    - --save
+    - ''
+    - --appendonly
+    - 'no'
+    - --maxmemory
+    - 64mb
+    - --maxmemory-policy
+    - allkeys-lru
+    read_only: true
+    tmpfs:
+    - /data
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    healthcheck:
+      test:
+      - CMD
+      - valkey-cli
+      - ping
+      interval: 10s
+      timeout: 4s
+      retries: 8
+    networks:
+    - research_cache
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  init:
+    build: .
+    restart: 'no'
+    command:
+    - python
+    - -m
+    - aiceo.initdb
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      AI_CEO_DATABASE_URL: postgresql+psycopg://aiceo:${POSTGRES_PASSWORD}@db:5432/aiceo
+      AI_CEO_ARTIFACT_ROOT: /app/data/artifacts/objects
+      AI_CEO_ALLOW_SIGNUP: ${AI_CEO_ALLOW_SIGNUP:-0}
+      AI_CEO_BOOTSTRAP_TOKEN: ${AI_CEO_BOOTSTRAP_TOKEN:?Set AI_CEO_BOOTSTRAP_TOKEN in .env}
+      AI_CEO_COOKIE_SECURE: '1'
+      AI_CEO_DEPLOYMENT_MODE: production
+      AI_CEO_TRUSTED_HOSTS: ${AI_CEO_PUBLIC_DOMAIN:?Set the exact DNS hostname for production}
+      AI_CEO_ALLOWED_PROVIDER_HOSTS: ${AI_CEO_ALLOWED_PROVIDER_HOSTS:-api.openai.com,api.groq.com,openrouter.ai}
+      AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS: ${AI_CEO_TRUSTED_LOCAL_MODEL_HOSTS:-}
+      AI_CEO_LOCAL_MODEL_BASE_URL: ${AI_CEO_LOCAL_MODEL_BASE_URL:-http://127.0.0.1:8080/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_CEO_MCP_ALLOWED_HOSTS: ${AI_CEO_MCP_ALLOWED_HOSTS:-}
+      AI_CEO_MCP_ALLOW_PRIVATE: '0'
+      AI_CEO_A2A_ALLOWED_HOSTS: ${AI_CEO_A2A_ALLOWED_HOSTS:-}
+      AI_CEO_A2A_ALLOW_PRIVATE: '0'
+      AI_CEO_SANDBOX_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_ALLOWED_HOSTS: ${AI_CEO_RESEARCH_ALLOWED_HOSTS:-}
+      AI_CEO_RESEARCH_SEARXNG_MODE: private
+      AI_CEO_RESEARCH_SEARXNG_URL: http://searxng:8080/search
+      AI_CEO_SEARXNG_SUBNET: ${AI_CEO_SEARXNG_SUBNET:-172.30.68.0/27}
+      AI_CEO_SEARXNG_IP: ${AI_CEO_SEARXNG_IP:-172.30.68.10}
+      AI_CEO_SEARXNG_HOURLY_LIMIT: ${AI_CEO_SEARXNG_HOURLY_LIMIT:-30}
+      AI_CEO_SEARXNG_DAILY_LIMIT: ${AI_CEO_SEARXNG_DAILY_LIMIT:-200}
+      AI_CEO_SEARXNG_TIMEOUT_SECONDS: ${AI_CEO_SEARXNG_TIMEOUT_SECONDS:-5}
+      AI_CEO_RESEARCH_BROWSER_EXPERIMENTAL: '0'
+      AI_CEO_RESEARCH_BROWSER_SERVICE_MODE: disabled
+      AI_CEO_RESEARCH_BROWSER_SERVICE_URL: http://browser-service:8086/v1/capture
+      AI_CEO_BROWSER_SHARED_SECRET: ''
+      AI_CEO_BROWSER_SUBNET: ${AI_CEO_BROWSER_SUBNET:-172.30.69.0/28}
+      AI_CEO_BROWSER_IP: ${AI_CEO_BROWSER_IP:-172.30.69.10}
+      AI_CEO_BROWSER_API_IP: ${AI_CEO_BROWSER_API_IP:-172.30.69.11}
+      AI_CEO_BROWSER_HOURLY_LIMIT: ${AI_CEO_BROWSER_HOURLY_LIMIT:-8}
+      AI_CEO_BROWSER_DAILY_LIMIT: ${AI_CEO_BROWSER_DAILY_LIMIT:-40}
+      AI_CEO_BROWSER_TIMEOUT_SECONDS: ${AI_CEO_BROWSER_TIMEOUT_SECONDS:-26}
+      AI_CEO_DESKTOP_EXPERIMENTAL: '0'
+    networks:
+    - private
+    read_only: true
+    tmpfs:
+    - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  caddy:
+    image: ${AI_CEO_CADDY_IMAGE:?Pin an approved Caddy image by digest}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      AI_CEO_PUBLIC_DOMAIN: ${AI_CEO_PUBLIC_DOMAIN:?Set the exact production hostname}
+      AI_CEO_ACME_EMAIL: ${AI_CEO_ACME_EMAIL:?Set an ACME contact email}
+    volumes:
+    - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+    - caddy_data:/data
+    - caddy_config:/config
+    ports:
+    - 80:80
+    - 443:443
+    networks:
+    - ingress_private
+    - ingress_egress
+    cap_drop:
+    - ALL
+    cap_add:
+    - NET_BIND_SERVICE
+    read_only: true
+    tmpfs:
+    - /tmp:rw,nosuid,size=32m
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  backup-helper:
+    user: "10001:10001"
+    image: ${AI_CEO_BACKUP_IMAGE:?Pin an approved minimal tar image by digest}
+    profiles:
+    - maintenance
+    entrypoint:
+    - /bin/true
+    read_only: true
+    network_mode: none
+    volumes:
+    - artifactdata:/artifacts:ro
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 32
+    mem_limit: 128m
+  restore-helper:
+    user: "10001:10001"
+    image: ${AI_CEO_BACKUP_IMAGE:?Pin an approved minimal tar image by digest}
+    profiles:
+    - maintenance
+    entrypoint:
+    - /bin/true
+    read_only: true
+    network_mode: none
+    volumes:
+    - artifactdata:/artifacts:rw
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    pids_limit: 32
+    mem_limit: 128m
+volumes:
+  artifactdata: null
+  dbdata: null
+  searxngcache: null
+  caddy_data: {}
+  caddy_config: {}
+networks:
+  browser_control:
+    internal: true
+    ipam:
+      config:
+      - subnet: ${AI_CEO_BROWSER_SUBNET:-172.30.69.0/28}
+  browser_proxy:
+    internal: true
+  browser_external: {}
+  research_private:
+    internal: true
+    ipam:
+      config:
+      - subnet: ${AI_CEO_SEARXNG_SUBNET:-172.30.68.0/27}
+  research_cache:
+    internal: true
+  research_egress: {}
+  private: null
+  ingress_private:
+    internal: true
+  ingress_egress: {}
