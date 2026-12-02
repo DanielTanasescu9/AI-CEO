@@ -1,4 +1,4 @@
-# Advanced Governance
+# Advanced Governance.
 
 
 ## Purpose and authority boundary
