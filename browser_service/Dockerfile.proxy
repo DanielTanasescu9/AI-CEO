@@ -1,0 +1,8 @@
+FROM python:3.13-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN useradd --uid 10012 --create-home browserproxy
+WORKDIR /srv
+COPY browser_service /srv/browser_service
+USER browserproxy
+EXPOSE 3128
+CMD ["python", "-m", "browser_service.egress_proxy"]
