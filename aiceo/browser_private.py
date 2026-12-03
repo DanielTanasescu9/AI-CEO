@@ -1,4 +1,4 @@
-"""Milestone 69: authenticated, pinned private link to the isolated browser service.
+"""Milestone: authenticated, pinned private link to the isolated browser service.
 
 This path never broadens the public/MCP/A2A/SearXNG private-network policy.
 Only the fixed Compose-owned browser identity is reachable here.
