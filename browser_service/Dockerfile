@@ -1,5 +1,5 @@
 # The Playwright and Python package versions MUST match to locate Chromium.
-# This upstream browser image is a development component, not a hostile-code
+# This upstream browser image is a development component, not a hostile-code.
 # containment proof. Deploy only behind the internal proxy network.
 FROM mcr.microsoft.com/playwright/python:v1.64.1-noble
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/home/pwuser
