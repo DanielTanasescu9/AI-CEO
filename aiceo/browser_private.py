@@ -207,3 +207,4 @@ def capture(url, hosts, args, transport=None):
         'content_role':'untrusted_source_data_not_instructions',
         'browser_isolation_qualified':False,
     }
+    
