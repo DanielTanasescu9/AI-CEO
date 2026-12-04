@@ -375,5 +375,18 @@ def decide_report(cycle_id:str,payload:ConfirmReport,ctx=Depends(identity),db:Se
     db.commit();return {'stage':cycle.stage,'report':report_view(report),
                          'new_external_action_authorized':False}
 
+@router.post('/goals/{goal_id}/cycles',status_code=201)
+def new_cycle(goal_id:str,ctx=Depends(identity),db:Session=Depends(get_db)):
+    owner(ctx)
+    goal=within(db,CEOGoal,goal_id,ctx['workspace_id'])
+    latest=db.scalar(select(CEOCycle).where(CEOCycle.goal_id==goal.id)
+                     .order_by(CEOCycle.created_at.desc()).limit(1))
+    if latest and latest.stage!='completed':raise HTTPException(409,'Finish current cycle before starting next')
+    # Same fixed objective and cap; new owner scope approval still mandatory.
+    cycle=CEOCycle(workspace_id=ctx['workspace_id'],project_id=goal.project_id,goal_id=goal.id)
+    db.add(cycle);db.flush()
+    audit(db,ctx['workspace_id'],ctx['user'].id,'ceo.new_cycle_proposed',{'goal_id':goal.id,'cycle_id':cycle.id})
+    out=cycle_view(db,cycle);db.commit();return out
+
 
 
