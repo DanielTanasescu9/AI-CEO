@@ -313,4 +313,11 @@ def dispatch_message(db,ch,s,m,*,automatic=False):
     if m.state=='started':finish(db,ch,s,m,state,result)
     db.refresh(s);return mview(m,hidden(db,s,m))
 
-
+@router.post('/{cid}/drafts/{mid}/reconcile')
+def reconcile(cid:str,mid:str,ctx=Depends(identity),db:Session=Depends(get_db),p:Resolve=Depends(bounded(Resolve,2048))):
+    ch,s=owned(db,cid,ctx,True);m=db.get(Message,mid)
+    if not m or m.channel_id!=ch.id or m.direction!='outbound':t.fail(404,'Draft not found')
+    verify(m)
+    if m.state=='started' and (not m.finished_at or t.aware(m.finished_at)>now()-timedelta(seconds=120)):t.fail(409,'Wait for in-flight request')
+    if m.state not in ('started','uncertain'):t.fail(409,'No uncertain request')
+    finish(db,ch,s,m,'closed_unknown',{'owner_reference_sha256':canonical_hash(p.reference),'delivery_verified':False,'never_replayed':True});return mview(m,hidden(db,s,m))
