@@ -42,3 +42,4 @@ class ArtifactStore:
         if sha256(data).hexdigest()!=digest:
             raise ValueError('Artifact checksum mismatch: corruption or tampering detected')
         return data
+
